@@ -58,8 +58,16 @@ def add_num(tokens: list[str], num: float | int):
 
 
 class Parser:
-    tokens = []
-    index = 0
-
     def __init__(self, tokens: list[str]):
         self.tokens = tokens
+        self.index = 0
+
+    def peek(self) -> str | None:
+        if self.index == len(self.tokens):
+            return None
+
+        return self.tokens[self.index]
+
+    def advance(self) -> str:
+        self.index += 1
+        return self.tokens[self.index - 1]
