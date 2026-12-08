@@ -55,3 +55,11 @@ def tokeniser(text: str) -> list[str]:
 
 def add_num(tokens: list[str], num: float | int):
     tokens.append(f"NUMBER({num})")
+
+
+class Parser:
+    tokens = []
+    index = 0
+
+    def __init__(self, tokens: list[str]):
+        self.tokens = tokens
