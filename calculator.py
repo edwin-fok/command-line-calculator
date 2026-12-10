@@ -1,10 +1,27 @@
+# Token Constants
+NUMBER = "NUMBER"
+PLUS = "PLUS"
+MINUS = "MINUS"
+MULTIPLY = "MULTIPLY"
+DIVIDE = "DIVIDE"
+LPAREN = "LPAREN"
+RPAREN = "RPAREN"
+NEGATIVE = "NEGATIVE"
+
+
 def tokeniser(text: str) -> list[str]:
+    """
+    Convert an expression string into a list of tokens.
+
+    Raises ValueError for invalid characters or a trailing minus sign.
+    """
     tokens = []
     num = ""
     neg = False
     decimal = False
 
     for i, char in enumerate(text):
+        # Determines whether there is a valid digit either side of the dot.
         valid_dot = (char == "." and num and i < len(text) - 1
                      and text[i + 1].isdigit())
 
@@ -13,37 +30,44 @@ def tokeniser(text: str) -> list[str]:
 
         if char.isdigit() or valid_dot:
             num += char
-            if i == len(text) - 1 or not (text[i + 1].isdigit() or
-                                          (text[i + 1] == "." and not decimal)):
+
+            # True if the next character can be part of this number
+            next_continues = (text[i + 1].isdigit() or
+                              (text[i + 1] == "." and not decimal))
+
+            if i == len(text) - 1 or not next_continues:
                 new = float(num) if decimal else int(num)
                 if neg:
                     new *= -1
                     neg = False
                 add_num(tokens, new)
+
                 num = ""
                 decimal = False
 
             continue
 
         if char == "+":
-            tokens.append("PLUS")
+            tokens.append(PLUS)
         elif char == "-":
-            if tokens and (tokens[-1].startswith("RPAREN")
-                           or tokens[-1].startswith("NUMBER")):
-                tokens.append("MINUS")
+            # Subtraction if the previous token ends a value
+            if tokens and (tokens[-1].startswith(RPAREN)
+                           or tokens[-1].startswith(NUMBER)):
+                tokens.append(MINUS)
             else:
+                # Toggle negative flag
                 neg = not neg
         elif char == "*":
-            tokens.append("MULTIPLY")
+            tokens.append(MULTIPLY)
         elif char == "/":
-            tokens.append("DIVIDE")
+            tokens.append(DIVIDE)
         elif char == "(":
             if neg == True:
-                tokens.append("NEGATIVE")
+                tokens.append(NEGATIVE)
                 neg = False
-            tokens.append("LPAREN")
+            tokens.append(LPAREN)
         elif char == ")":
-            tokens.append("RPAREN")
+            tokens.append(RPAREN)
         elif char != " " and not char.isdigit():
             raise ValueError(f"Invalid character at index {i}")
 
@@ -54,4 +78,110 @@ def tokeniser(text: str) -> list[str]:
 
 
 def add_num(tokens: list[str], num: float | int):
-    tokens.append(f"NUMBER({num})")
+    tokens.append(f"{NUMBER}({num})")
+
+
+class Parser:
+    """Recursive-descent parser that evaluates a list of tokens."""
+
+    def __init__(self, tokens: list[str]):
+        self.tokens = tokens
+        self.index = 0
+
+    def peek(self) -> str | None:
+        if self.index == len(self.tokens):
+            return None
+
+        return self.tokens[self.index]
+
+    def advance(self) -> str:
+        self.index += 1
+        return self.tokens[self.index - 1]
+
+    def get_num(self, token: str) -> int | float:
+        l = token.index("(") + 1
+        number = token[l: -1]
+        return float(number) if "." in number or "e" in number else int(number)
+
+    def get_term(self) -> int | float:
+        result = self.get_factor()
+
+        while self.peek() in [MULTIPLY, DIVIDE]:
+            operator = self.advance()
+            right_value = self.get_factor()
+
+            if operator == MULTIPLY:
+                result *= right_value
+            else:
+                if right_value == 0:
+                    raise ZeroDivisionError("Cannot divide by zero.")
+                result /= right_value
+
+        return result
+
+    def get_factor(self) -> int | float:
+        result = 0
+        neg = False
+
+        if self.peek() and self.peek().startswith(NUMBER):
+            result = self.get_num(self.advance())
+        elif self.peek() and (self.peek() == LPAREN or self.peek() == NEGATIVE):
+            if self.peek() == NEGATIVE:
+                self.advance()
+                neg = True
+
+            # Advances from the left parenthesis token
+            self.advance()
+
+            result = self.get_expression() * -1 if neg else self.get_expression()
+
+            if self.peek() != RPAREN:
+                raise ValueError(
+                    "There should be a right parenthesis to close the brackets.")
+            else:
+                self.advance()
+        else:
+            raise ValueError("Invalid input detected.")
+
+        return result
+
+    def get_expression(self) -> int | float:
+        result = self.get_term()
+
+        while self.peek() in [PLUS, MINUS]:
+            operator = self.advance()
+            right_value = self.get_term()
+
+            if operator == PLUS:
+                result += right_value
+            else:
+                result -= right_value
+
+        return result
+
+    def parse(self) -> int | float:
+        result = self.get_expression()
+
+        # Catch invalid inputs
+        if self.peek() is not None:
+            raise ValueError(
+                "Invalid input detected as there are remaining tokens.")
+
+        return result
+
+
+def main():
+    while True:
+        text = input("Expression (blank to quit): ")
+        if not text.strip():
+            break
+        try:
+            tokens = tokeniser(text)
+            print("Tokens:", tokens)
+            print("Result:", Parser(tokens).parse())
+        except (ValueError, ZeroDivisionError) as e:
+            print("Error:", e)
+
+
+if __name__ == "__main__":
+    main()
