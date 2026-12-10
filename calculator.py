@@ -149,3 +149,20 @@ class Parser:
                 "Invalid input detected as there are remaining tokens.")
 
         return result
+
+
+def main():
+    while True:
+        text = input("Expression (blank to quit): ")
+        if not text.strip():
+            break
+        try:
+            tokens = tokeniser(text)
+            print("Tokens:", tokens)
+            print("Result:", Parser(tokens).parse())
+        except (ValueError, ZeroDivisionError) as e:
+            print("Error:", e)
+
+
+if __name__ == "__main__":
+    main()
