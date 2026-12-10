@@ -40,11 +40,11 @@ Each level is built from the one below it, which is what ensures `*` and `/` occ
 
 A bracket sends the parser back to the top level, allowing brackets to nest as deeply as needed.
 
-**Example: `2 + 3 * 4` = 14**
+**Example -- Multiplication First: `2 + 3 * 4` = 14**
 - This expression is made of two terms: `2` and `3 * 4`.
 - `3 * 4` is resolved first (12), then `2 + 12`.
 
-**Example: `(2 + 3) * 4` = 20**
+**Example -- Bracket First: `(2 + 3) * 4` = 20**
 - The term is made of two factors: `(2 + 3)` and `4`.
 - The bracket holds its own expression, which is resolved first (5), then `5 * 4`.
 
