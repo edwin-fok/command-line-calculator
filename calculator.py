@@ -10,12 +10,18 @@ NEGATIVE = "NEGATIVE"
 
 
 def tokeniser(text: str) -> list[str]:
+    """
+    Convert an expression string into a list of tokens.
+
+    Raises ValueError for invalid characters or a trailing minus sign.
+    """
     tokens = []
     num = ""
     neg = False
     decimal = False
 
     for i, char in enumerate(text):
+        # Determines whether there is a valid digit either side of the dot.
         valid_dot = (char == "." and num and i < len(text) - 1
                      and text[i + 1].isdigit())
 
@@ -24,13 +30,18 @@ def tokeniser(text: str) -> list[str]:
 
         if char.isdigit() or valid_dot:
             num += char
-            if i == len(text) - 1 or not (text[i + 1].isdigit() or
-                                          (text[i + 1] == "." and not decimal)):
+
+            # True if the next character can be part of this number
+            next_continues = (text[i + 1].isdigit() or
+                              (text[i + 1] == "." and not decimal))
+
+            if i == len(text) - 1 or not next_continues:
                 new = float(num) if decimal else int(num)
                 if neg:
                     new *= -1
                     neg = False
                 add_num(tokens, new)
+
                 num = ""
                 decimal = False
 
@@ -39,10 +50,12 @@ def tokeniser(text: str) -> list[str]:
         if char == "+":
             tokens.append(PLUS)
         elif char == "-":
+            # Subtraction if the previous token ends a value
             if tokens and (tokens[-1].startswith(RPAREN)
                            or tokens[-1].startswith(NUMBER)):
                 tokens.append(MINUS)
             else:
+                # Toggle negative flag
                 neg = not neg
         elif char == "*":
             tokens.append(MULTIPLY)
@@ -69,6 +82,8 @@ def add_num(tokens: list[str], num: float | int):
 
 
 class Parser:
+    """Recursive-descent parser that evaluates a list of tokens."""
+
     def __init__(self, tokens: list[str]):
         self.tokens = tokens
         self.index = 0
@@ -115,7 +130,9 @@ class Parser:
                 self.advance()
                 neg = True
 
+            # Advances from the left parenthesis token
             self.advance()
+
             result = self.get_expression() * -1 if neg else self.get_expression()
 
             if self.peek() != RPAREN:
@@ -144,6 +161,8 @@ class Parser:
 
     def parse(self) -> int | float:
         result = self.get_expression()
+
+        # Catch invalid inputs
         if self.peek() is not None:
             raise ValueError(
                 "Invalid input detected as there are remaining tokens.")
