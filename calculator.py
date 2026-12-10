@@ -32,10 +32,10 @@ def tokeniser(text: str) -> list[str]:
             num += char
 
             # True if the next character can be part of this number
-            next_continues = (text[i + 1].isdigit() or
-                              (text[i + 1] == "." and not decimal))
+            next_continues = i < len(text) - 1 and (
+                text[i + 1].isdigit() or (text[i + 1] == "." and not decimal))
 
-            if i == len(text) - 1 or not next_continues:
+            if not next_continues:
                 new = float(num) if decimal else int(num)
                 if neg:
                     new *= -1
