@@ -171,14 +171,15 @@ class Parser:
 
 
 def main():
+    print("Calculator. Press Enter on a blank line to quit.")
     while True:
-        text = input("Expression (blank to quit): ")
+        text = input("> ")
+
         if not text.strip():
             break
+
         try:
-            tokens = tokeniser(text)
-            print("Tokens:", tokens)
-            print("Result:", Parser(tokens).parse())
+            print(Parser(tokeniser(text)).parse())
         except (ValueError, ZeroDivisionError) as e:
             print("Error:", e)
 
