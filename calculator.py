@@ -7,6 +7,8 @@ DIVIDE = "DIVIDE"
 LPAREN = "LPAREN"
 RPAREN = "RPAREN"
 NEGATIVE = "NEGATIVE"
+MODULO = "MODULO"
+EXPONENT = "EXPONENT"
 
 
 def tokeniser(text: str) -> list[str]:
@@ -47,6 +49,7 @@ def tokeniser(text: str) -> list[str]:
 
             continue
 
+        # Determines which token to add based on input
         if char == "+":
             tokens.append(PLUS)
         elif char == "-":
@@ -68,6 +71,10 @@ def tokeniser(text: str) -> list[str]:
             tokens.append(LPAREN)
         elif char == ")":
             tokens.append(RPAREN)
+        elif char == "%":
+            tokens.append(MODULO)
+        elif char == "^":
+            tokens.append(EXPONENT)
         elif char != " " and not char.isdigit():
             raise ValueError(f"Invalid character at index {i}")
 
@@ -106,16 +113,27 @@ class Parser:
     def get_term(self) -> int | float:
         result = self.get_factor()
 
-        while self.peek() in [MULTIPLY, DIVIDE]:
+        while self.peek() in [MULTIPLY, DIVIDE, MODULO, EXPONENT]:
             operator = self.advance()
-            right_value = self.get_factor()
+
+            # If the next token is an EXPONENT, evaluate the exponent
+            # right-to-left first.
+            if (self.index < len(self.tokens) - 1 and
+                    self.tokens[self.index + 1] == EXPONENT):
+                right_value = self.get_term()
+            else:
+                right_value = self.get_factor()
 
             if operator == MULTIPLY:
                 result *= right_value
-            else:
+            elif operator == DIVIDE:
                 if right_value == 0:
                     raise ZeroDivisionError("Cannot divide by zero.")
                 result /= right_value
+            elif operator == MODULO:
+                result %= right_value
+            elif operator == EXPONENT:
+                result = result ** right_value
 
         return result
 
@@ -141,7 +159,7 @@ class Parser:
             else:
                 self.advance()
         else:
-            raise ValueError("Invalid input detected.")
+            raise ValueError(f"Invalid input detected at index {self.index}.")
 
         return result
 
@@ -154,7 +172,7 @@ class Parser:
 
             if operator == PLUS:
                 result += right_value
-            else:
+            elif operator == MINUS:
                 result -= right_value
 
         return result
