@@ -7,6 +7,7 @@ def evaluate(text):
 
 
 @pytest.mark.parametrize("text, expected", [
+    # Basic Operations
     pytest.param("2", 2, id="single_number"),
     pytest.param("(2)", 2, id="bracketed_number"),
     pytest.param("1 + 2 + 3", 6, id="chained_addition"),
@@ -20,6 +21,20 @@ def evaluate(text):
     pytest.param("-3 * -2", 6, id="negative_times_negative"),
     pytest.param("-3 * 2", -6, id="negative_times_positive"),
     pytest.param("10 - 3 - 2", 5, id="left_to_right_subtraction"),
+    # Modulo
+    pytest.param("7 % 3", 1, id="basic_modulo"),
+    pytest.param("10 % 5", 0, id="modulo_zero_remainder"),
+    pytest.param("2 + 7 % 3", 3, id="modulo_before_addition"),
+    pytest.param("10 * 3 % 4", 2, id="multiply_then_modulo"),
+    pytest.param("10 % 4 * 2", 4, id="modulo_then_multiply"),
+    # Exponents
+    pytest.param("2 ^ 3", 8, id="basic_exponent"),
+    pytest.param("2 ^ 3 ^ 2", 512, id="exponent_right_to_left"),
+    pytest.param("2 * 3 ^ 2", 18, id="exponent_before_multiply"),
+    pytest.param("(2 + 1) ^ 2", 9, id="bracketed_base"),
+    pytest.param("4 ^ 0.5", 2.0, id="fractional_exponent"),
+    # Both modulo and exponents
+    pytest.param("5 % 3 ^ 2", 5, id="exponent_before_modulo"),
 ])
 def test_valid_expressions(text, expected):
     assert evaluate(text) == expected
@@ -37,6 +52,7 @@ def test_tokeniser_negative_before_bracket():
 @pytest.mark.parametrize("text", [
     pytest.param("2 *", id="trailing_operator"),
     pytest.param("2 ** 2", id="double_multiply"),
+    pytest.param("2 ^^ 3", id="double_exponent"),
     pytest.param("(2 + 3", id="missing_closing_bracket"),
     pytest.param("2 + 3)", id="extra_closing_bracket"),
     pytest.param("()", id="empty_brackets"),
@@ -45,6 +61,14 @@ def test_tokeniser_negative_before_bracket():
     pytest.param("", id="empty_input"),
     pytest.param("5 -", id="trailing_minus"),
     pytest.param("5 +-", id="operator_then_minus"),
+    pytest.param("5 %", id="trailing_modulo"),
+    pytest.param("% 5", id="leading_modulo"),
+    pytest.param("5 %% 2", id="double_modulo"),
+    pytest.param("2 ^", id="trailing_exponent"),
+    pytest.param("^ 2", id="leading_exponent"),
+    pytest.param("3 &^ 2", id="invalid_and_exponent_combo"),
+    pytest.param("4 + %^ 2", id="invalid_modulo_exponent_combo"),
+    pytest.param("7 * (&2 ^ 3)", id="invalid_bracketed_mixed_ops"),
 ])
 def test_invalid_input(text):
     with pytest.raises(ValueError):
