@@ -14,8 +14,8 @@ A few example inputs and outputs are below:
 
 ## Features
 
-- Operations: Addition, subtraction, multiplication and division
-- Correct mathematical precedence (`*` and `/` before `+` and `-`) 
+- Operations: Addition, subtraction, multiplication, division, modulo, and exponents
+- Correct mathematical precedence (`^` first, then `*`, `/` and `%`, then `+` and `-`)
 - Nested brackets
 - Negative numbers including `-(2 + 3)`
 - Supports floating point arithmetic
@@ -30,12 +30,13 @@ Evaluation happens in two stages:
 
 ## Grammar
 
-Each level is built from the one below it, which is what ensures `*` and `/` occur before `+` and `-`.
+Each level is built from the one below it, which is what ensures `^` occurs before `*`, `/` and `%`, and those occur before `+` and `-`.
 
 | Level | Handles | Rule |
 |-------|---------|------|
 | **Expression** | `+` and `-` | One or more terms joined by `+` or `-` |
-| **Term** | `*` and `/` | One or more factors joined by `*` or `/` |
+| **Term** | `*`, `/` and `%` | One or more powers joined by `*`, `/` or `%` |
+| **Power** | `^` | A factor, optionally followed by `^` and another power (grouped right to left) |
 | **Factor** | Numbers, brackets and negation | A number, a bracketed expression, or a negated bracket |
 
 A bracket sends the parser back to the top level, allowing brackets to nest as deeply as needed.
@@ -48,6 +49,14 @@ A bracket sends the parser back to the top level, allowing brackets to nest as d
 - The term is made of two factors: `(2 + 3)` and `4`.
 - The bracket holds its own expression, which is resolved first (5), then `5 * 4`.
 
+**Example -- Modulo: `7 % 3` = 1**
+- `%` gives the remainder after division: 7 divided by 3 is 2, with 1 left over.
+- It has the same precedence as `*` and `/`, so `10 * 3 % 4` is `(10 * 3) % 4` = 2.
+
+**Example -- Exponents Go Right to Left: `2 ^ 3 ^ 2` = 512**
+- Unlike the other operators, `^` is grouped from the right.
+- `3 ^ 2` is resolved first (9), then `2 ^ 9` = 512, rather than `(2 ^ 3) ^ 2` = 64.
+
 ## Usage
 
 Requires Python 3.10 or newer.
@@ -56,7 +65,7 @@ Requires Python 3.10 or newer.
 python calculator.py
 ```
 
-Type an expression and press Enter. To quit, press Enter on a blank line.
+Type an expression and press Enter. You can quit by pressing Enter on a blank line.
 
 ## Running the Tests
 
