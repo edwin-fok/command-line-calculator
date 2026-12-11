@@ -111,18 +111,11 @@ class Parser:
         return float(number) if "." in number or "e" in number else int(number)
 
     def get_term(self) -> int | float:
-        result = self.get_factor()
+        result = self.get_power()
 
-        while self.peek() in [MULTIPLY, DIVIDE, MODULO, EXPONENT]:
+        while self.peek() in [MULTIPLY, DIVIDE, MODULO]:
             operator = self.advance()
-
-            # If the next token is an EXPONENT, evaluate the exponent
-            # right-to-left first.
-            if (self.index < len(self.tokens) - 1 and
-                    self.tokens[self.index + 1] == EXPONENT):
-                right_value = self.get_term()
-            else:
-                right_value = self.get_factor()
+            right_value = self.get_power()
 
             if operator == MULTIPLY:
                 result *= right_value
@@ -131,9 +124,19 @@ class Parser:
                     raise ZeroDivisionError("Cannot divide by zero.")
                 result /= right_value
             elif operator == MODULO:
+                if right_value == 0:
+                    raise ZeroDivisionError("Cannot divide by zero.")
                 result %= right_value
-            elif operator == EXPONENT:
-                result = result ** right_value
+
+        return result
+
+    def get_power(self) -> int | float:
+        result = self.get_factor()
+
+        if self.peek() == EXPONENT:
+            self.advance()
+            right_value = self.get_power()
+            result = result ** right_value
 
         return result
 
