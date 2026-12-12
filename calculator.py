@@ -242,6 +242,18 @@ def evaluate_node(node: AST) -> int | float:
         raise TypeError(f"Unknown node type: {type(node).__name__}")
 
 
+def print_tree(node: AST, depth: int):
+    print("  " * depth + str(node))
+
+    if isinstance(node, BinOp):
+        print_tree(node.left, depth + 1)
+        print_tree(node.right, depth + 1)
+    elif isinstance(node, Negation):
+        print_tree(node.child, depth + 1)
+    elif not isinstance(node, Num):
+        raise TypeError(f"Unknown node type: {type(node).__name__}")
+
+
 def main():
     print("Calculator. Press Enter on a blank line to quit.")
     while True:
@@ -253,6 +265,7 @@ def main():
         try:
             tree = Parser(tokeniser(text)).parse()
             print(evaluate_node(tree))
+            print_tree(tree, 0)
         except (ValueError, ZeroDivisionError, TypeError) as e:
             print("Error:", e)
 

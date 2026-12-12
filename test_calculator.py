@@ -1,5 +1,5 @@
 import pytest
-from calculator import BinOp, EXPONENT, Num, Parser, evaluate_node, tokeniser
+from calculator import BinOp, EXPONENT, Num, Parser, evaluate_node, print_tree, tokeniser
 
 
 def evaluate(text):
@@ -80,6 +80,30 @@ def test_exponent_tree_shape():
 
 def test_tokeniser_negative_before_bracket():
     assert tokeniser("-(2)") == ["NEGATIVE", "LPAREN", "NUMBER(2)", "RPAREN"]
+
+
+# Tree printing
+@pytest.mark.parametrize("text, expected", [
+    pytest.param(
+        "2 + 3 * 4",
+        "PLUS\n  Num(2)\n  MULTIPLY\n    Num(3)\n    Num(4)\n",
+        id="precedence_tree",
+    ),
+    pytest.param(
+        "-(2 + 3)",
+        "Negation\n  PLUS\n    Num(2)\n    Num(3)\n",
+        id="negation_tree",
+    ),
+    pytest.param(
+        "2 ^ 3 ^ 2",
+        "EXPONENT\n  Num(2)\n  EXPONENT\n    Num(3)\n    Num(2)\n",
+        id="exponent_right_to_left_tree",
+    ),
+])
+def test_print_tree(text, expected, capsys):
+    tree = Parser(tokeniser(text)).parse()
+    print_tree(tree, 0)
+    assert capsys.readouterr().out == expected
 
 
 @pytest.mark.parametrize("text", [
