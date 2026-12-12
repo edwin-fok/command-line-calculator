@@ -1,9 +1,10 @@
 import pytest
-from calculator import tokeniser, Parser
+from calculator import BinOp, EXPONENT, Num, Parser, evaluate_node, print_tree, tokeniser
 
 
 def evaluate(text):
-    return Parser(tokeniser(text)).parse()
+    tree = Parser(tokeniser(text)).parse()
+    return evaluate_node(tree)
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -35,6 +36,9 @@ def evaluate(text):
     pytest.param("4 ^ 0.5", 2.0, id="fractional_exponent"),
     # Both modulo and exponents
     pytest.param("5 % 3 ^ 2", 5, id="exponent_before_modulo"),
+    # Grouping and negation
+    pytest.param("8 / 2 ^ 2 / 2", 1.0, id="exponent_grouping"),
+    pytest.param("-(2 + 3) * 4", -20, id="negated_bracket_expression"),
 ])
 def test_valid_expressions(text, expected):
     assert evaluate(text) == expected
@@ -45,8 +49,61 @@ def test_division_by_zero():
         evaluate("4 / 0")
 
 
+@pytest.mark.parametrize("text", [
+    pytest.param("5 % 0", id="modulo_by_zero"),
+    pytest.param("4 / (1 - 1)", id="division_by_zero_bracket"),
+])
+def test_zero_division(text):
+    with pytest.raises(ZeroDivisionError):
+        evaluate(text)
+
+
+def test_overflow():
+    with pytest.raises(ValueError):
+        evaluate("2.5 ^ 10000")
+
+
+def test_exponent_tree_shape():
+    tree = Parser(tokeniser("2 ^ 3 ^ 2")).parse()
+
+    assert isinstance(tree, BinOp)
+    assert tree.op == EXPONENT
+    assert isinstance(tree.left, Num)
+    assert tree.left.value == 2
+    assert isinstance(tree.right, BinOp)
+    assert tree.right.op == EXPONENT
+    assert isinstance(tree.right.left, Num)
+    assert tree.right.left.value == 3
+    assert isinstance(tree.right.right, Num)
+    assert tree.right.right.value == 2
+
+
 def test_tokeniser_negative_before_bracket():
     assert tokeniser("-(2)") == ["NEGATIVE", "LPAREN", "NUMBER(2)", "RPAREN"]
+
+
+# Tree printing
+@pytest.mark.parametrize("text, expected", [
+    pytest.param(
+        "2 + 3 * 4",
+        "PLUS\n  Num(2)\n  MULTIPLY\n    Num(3)\n    Num(4)\n",
+        id="precedence_tree",
+    ),
+    pytest.param(
+        "-(2 + 3)",
+        "Negation\n  PLUS\n    Num(2)\n    Num(3)\n",
+        id="negation_tree",
+    ),
+    pytest.param(
+        "2 ^ 3 ^ 2",
+        "EXPONENT\n  Num(2)\n  EXPONENT\n    Num(3)\n    Num(2)\n",
+        id="exponent_right_to_left_tree",
+    ),
+])
+def test_print_tree(text, expected, capsys):
+    tree = Parser(tokeniser(text)).parse()
+    print_tree(tree, 0)
+    assert capsys.readouterr().out == expected
 
 
 @pytest.mark.parametrize("text", [

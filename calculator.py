@@ -88,9 +88,37 @@ def add_num(tokens: list[str], num: float | int):
     tokens.append(f"{NUMBER}({num})")
 
 
-class Parser:
-    """Recursive-descent parser that evaluates a list of tokens."""
+class AST:
+    pass
 
+
+class BinOp(AST):
+    def __init__(self, left: AST, op: str, right: AST):
+        self.left = left
+        self.op = op
+        self.right = right
+
+    def __str__(self) -> str:
+        return self.op
+
+
+class Num(AST):
+    def __init__(self, value: int | float):
+        self.value = value
+
+    def __str__(self) -> str:
+        return f"Num({self.value})"
+
+
+class Negation(AST):
+    def __init__(self, child: AST):
+        self.child = child
+
+    def __str__(self):
+        return "Negation"
+
+
+class Parser:
     def __init__(self, tokens: list[str]):
         self.tokens = tokens
         self.index = 0
@@ -105,90 +133,125 @@ class Parser:
         self.index += 1
         return self.tokens[self.index - 1]
 
+    def check_rparen(self):
+        if self.peek() != RPAREN:
+            raise ValueError(
+                "There should be a right parenthesis to close the brackets.")
+
+        self.advance()
+
     def get_num(self, token: str) -> int | float:
         l = token.index("(") + 1
         number = token[l: -1]
         return float(number) if "." in number or "e" in number else int(number)
 
-    def get_term(self) -> int | float:
-        result = self.get_power()
+    def get_term(self) -> AST:
+        node = self.get_power()
 
         while self.peek() in [MULTIPLY, DIVIDE, MODULO]:
             operator = self.advance()
-            right_value = self.get_power()
+            right_node = self.get_power()
+            node = BinOp(node, operator, right_node)
 
-            if operator == MULTIPLY:
-                result *= right_value
-            elif operator == DIVIDE:
-                if right_value == 0:
-                    raise ZeroDivisionError("Cannot divide by zero.")
-                result /= right_value
-            elif operator == MODULO:
-                if right_value == 0:
-                    raise ZeroDivisionError("Cannot divide by zero.")
-                result %= right_value
+        return node
 
-        return result
-
-    def get_power(self) -> int | float:
-        result = self.get_factor()
+    def get_power(self) -> AST:
+        node = self.get_factor()
 
         if self.peek() == EXPONENT:
             self.advance()
-            right_value = self.get_power()
-            result = result ** right_value
+            right_node = self.get_power()
+            node = BinOp(node, EXPONENT, right_node)
 
-        return result
+        return node
 
-    def get_factor(self) -> int | float:
-        result = 0
-        neg = False
-
+    def get_factor(self) -> AST:
         if self.peek() and self.peek().startswith(NUMBER):
-            result = self.get_num(self.advance())
-        elif self.peek() and (self.peek() == LPAREN or self.peek() == NEGATIVE):
-            if self.peek() == NEGATIVE:
-                self.advance()
-                neg = True
-
+            node = Num(self.get_num(self.advance()))
+        elif self.peek() and self.peek() == LPAREN:
             # Advances from the left parenthesis token
             self.advance()
 
-            result = self.get_expression() * -1 if neg else self.get_expression()
+            node = self.get_expression()
+            self.check_rparen()
+        elif self.peek() and self.peek() == NEGATIVE:
+            # Advances from the negative and left parenthesis token
+            self.advance()
+            self.advance()
 
-            if self.peek() != RPAREN:
-                raise ValueError(
-                    "There should be a right parenthesis to close the brackets.")
-            else:
-                self.advance()
+            node = Negation(self.get_expression())
+            self.check_rparen()
         else:
             raise ValueError(f"Invalid input detected at index {self.index}.")
 
-        return result
+        return node
 
-    def get_expression(self) -> int | float:
-        result = self.get_term()
+    def get_expression(self) -> AST:
+        node = self.get_term()
 
         while self.peek() in [PLUS, MINUS]:
             operator = self.advance()
-            right_value = self.get_term()
+            right_node = self.get_term()
+            node = BinOp(node, operator, right_node)
 
-            if operator == PLUS:
-                result += right_value
-            elif operator == MINUS:
-                result -= right_value
+        return node
 
-        return result
-
-    def parse(self) -> int | float:
-        result = self.get_expression()
+    def parse(self) -> AST:
+        tree = self.get_expression()
 
         # Catch invalid inputs
         if self.peek() is not None:
             raise ValueError(
                 "Invalid input detected as there are remaining tokens.")
 
-        return result
+        return tree
+
+
+def check_zero_div(right: int | float):
+    if right == 0:
+        raise ZeroDivisionError("Cannot divide by zero.")
+
+
+def evaluate_node(node: AST) -> int | float:
+    if isinstance(node, Num):
+        return node.value
+    elif isinstance(node, BinOp):
+        left = evaluate_node(node.left)
+        right = evaluate_node(node.right)
+
+        if node.op == PLUS:
+            return left + right
+        elif node.op == MINUS:
+            return left - right
+        elif node.op == MULTIPLY:
+            return left * right
+        elif node.op == DIVIDE:
+            check_zero_div(right)
+            return left / right
+        elif node.op == MODULO:
+            check_zero_div(right)
+            return left % right
+        elif node.op == EXPONENT:
+            try:
+                return left ** right
+            except (OverflowError):
+                raise ValueError("Result is too large.")
+    elif isinstance(node, Negation):
+        return evaluate_node(node.child) * -1
+    else:
+        raise TypeError(f"Unknown node type: {type(node).__name__}")
+
+
+def print_tree(node: AST, depth: int):
+    print("  " * depth + str(node))
+
+    if isinstance(node, BinOp):
+        print_tree(node.left, depth + 1)
+        print_tree(node.right, depth + 1)
+    elif isinstance(node, Negation):
+        print_tree(node.child, depth + 1)
+    elif not isinstance(node, Num):
+        raise TypeError(f"Unknown node type: {type(node).__name__}")
 
 
 def main():
@@ -200,8 +263,10 @@ def main():
             break
 
         try:
-            print(Parser(tokeniser(text)).parse())
-        except (ValueError, ZeroDivisionError) as e:
+            tree = Parser(tokeniser(text)).parse()
+            print(evaluate_node(tree))
+            print_tree(tree, 0)
+        except (ValueError, ZeroDivisionError, TypeError) as e:
             print("Error:", e)
 
 
