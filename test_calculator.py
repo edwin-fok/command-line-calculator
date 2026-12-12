@@ -1,9 +1,10 @@
 import pytest
-from calculator import tokeniser, Parser
+from calculator import BinOp, EXPONENT, Num, Parser, evaluate_node, tokeniser
 
 
 def evaluate(text):
-    return Parser(tokeniser(text)).parse()
+    tree = Parser(tokeniser(text)).parse()
+    return evaluate_node(tree)
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -35,6 +36,9 @@ def evaluate(text):
     pytest.param("4 ^ 0.5", 2.0, id="fractional_exponent"),
     # Both modulo and exponents
     pytest.param("5 % 3 ^ 2", 5, id="exponent_before_modulo"),
+    # Grouping and negation
+    pytest.param("8 / 2 ^ 2 / 2", 1.0, id="exponent_grouping"),
+    pytest.param("-(2 + 3) * 4", -20, id="negated_bracket_expression"),
 ])
 def test_valid_expressions(text, expected):
     assert evaluate(text) == expected
@@ -43,6 +47,35 @@ def test_valid_expressions(text, expected):
 def test_division_by_zero():
     with pytest.raises(ZeroDivisionError):
         evaluate("4 / 0")
+
+
+@pytest.mark.parametrize("text", [
+    pytest.param("5 % 0", id="modulo_by_zero"),
+    pytest.param("4 / (1 - 1)", id="division_by_zero_bracket"),
+])
+def test_zero_division(text):
+    with pytest.raises(ZeroDivisionError):
+        evaluate(text)
+
+
+def test_overflow():
+    with pytest.raises(ValueError):
+        evaluate("2.5 ^ 10000")
+
+
+def test_exponent_tree_shape():
+    tree = Parser(tokeniser("2 ^ 3 ^ 2")).parse()
+
+    assert isinstance(tree, BinOp)
+    assert tree.op == EXPONENT
+    assert isinstance(tree.left, Num)
+    assert tree.left.value == 2
+    assert isinstance(tree.right, BinOp)
+    assert tree.right.op == EXPONENT
+    assert isinstance(tree.right.left, Num)
+    assert tree.right.left.value == 3
+    assert isinstance(tree.right.right, Num)
+    assert tree.right.right.value == 2
 
 
 def test_tokeniser_negative_before_bracket():
